@@ -872,6 +872,7 @@ dependencies = [
  "eh-core",
  "eh-llama",
  "eh-proto",
+ "eh-tier3",
  "flate2",
  "global-hotkey",
  "gtk",

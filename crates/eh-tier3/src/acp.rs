@@ -149,7 +149,7 @@ pub fn resolve_acp_launch(cfg: &AcpAgentConfig) -> Result<(String, Vec<String>),
             let bin = if !cfg.command.trim().is_empty() {
                 expand_tilde(cfg.command.trim())
             } else {
-                find_binary(&["agy", "antigravity-acp"])
+                find_antigravity_binary()
                     .ok_or_else(|| {
                         Tier3Error::Config(
                             "Antigravity `agy` binary not found in PATH or ~/.local/bin/agy".into(),
@@ -216,7 +216,7 @@ pub fn resolve_acp_launch(cfg: &AcpAgentConfig) -> Result<(String, Vec<String>),
             let bin = if !cfg.command.trim().is_empty() {
                 expand_tilde(cfg.command.trim())
             } else {
-                find_binary(&["claude-agent-acp"])
+                find_agent_binary("claude-agent-acp")
                     .ok_or_else(|| {
                         Tier3Error::Config(
                             "`claude-agent-acp` not found in PATH or ~/.local/bin".into(),
@@ -231,7 +231,7 @@ pub fn resolve_acp_launch(cfg: &AcpAgentConfig) -> Result<(String, Vec<String>),
             let bin = if !cfg.command.trim().is_empty() {
                 expand_tilde(cfg.command.trim())
             } else {
-                find_binary(&["codex-acp"])
+                find_agent_binary("codex-acp")
                     .ok_or_else(|| {
                         Tier3Error::Config("`codex-acp` not found in PATH or ~/.local/bin".into())
                     })?
@@ -302,25 +302,31 @@ fn expand_tilde(raw: &str) -> String {
     raw.to_string()
 }
 
-fn find_binary(names: &[&str]) -> Option<PathBuf> {
-    let home = std::env::var("HOME").ok().map(PathBuf::from);
-    for &name in names {
-        if let Ok(path_var) = std::env::var("PATH") {
-            for dir in std::env::split_paths(&path_var) {
-                let p = dir.join(name);
-                if p.is_file() {
-                    return Some(p);
-                }
-            }
-        }
-        if let Some(ref h) = home {
-            let local = h.join(".local/bin").join(name);
-            if local.is_file() {
-                return Some(local);
-            }
-        }
-    }
-    None
+/// Keep the desktop inventory and the ACP launcher on the same executable.
+pub fn find_antigravity_binary() -> Option<PathBuf> {
+    find_agent_binary("agy").or_else(|| find_agent_binary("antigravity-acp"))
+}
+
+/// Look up an agent by its extensionless name in PATH, then ~/.local/bin.
+pub fn find_agent_binary(name: &str) -> Option<PathBuf> {
+    let path = std::env::var_os("PATH");
+    let dirs = path.iter().flat_map(std::env::split_paths);
+    let local = std::env::home_dir().map(|home| home.join(".local/bin"));
+    find_in_dirs(name, dirs.chain(local))
+}
+
+fn find_in_dirs(name: &str, dirs: impl Iterator<Item = PathBuf>) -> Option<PathBuf> {
+    let filename = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+    dirs.map(|dir| dir.join(&filename)).find(|p| p.is_file())
+}
+
+#[test]
+fn finds_native_agent_executable_by_bare_name() {
+    // Use the test executable as a real native binary without modifying PATH.
+    let exe = std::env::current_exe().unwrap();
+    let name = exe.file_stem().unwrap().to_str().unwrap();
+    let dir = exe.parent().unwrap().to_path_buf();
+    assert_eq!(find_in_dirs(name, std::iter::once(dir)), Some(exe));
 }
 
 /// Stateful ACP client owning the stdio child process and background stdout line reader.

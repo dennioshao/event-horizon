@@ -188,13 +188,19 @@ mod tests {
         assert_eq!(classify_mcp_tool_risk("delete_repo", RiskClass::ReadOnly), RiskClass::Irreversible);
     }
 
+    fn test_python() -> Option<&'static str> {
+        // Windows Store aliases can launch successfully but exit without running Python.
+        ["python3", "python"].into_iter().find(|bin| {
+            std::process::Command::new(bin)
+                .arg("--version")
+                .output()
+                .is_ok_and(|out| out.status.success())
+        })
+    }
+
     #[test]
     fn mcp_client_and_acp_client_work_over_real_stdio_subprocesses() {
-        let py_bin = if std::process::Command::new("python3").arg("--version").output().is_ok() {
-            "python3"
-        } else if std::process::Command::new("python").arg("--version").output().is_ok() {
-            "python"
-        } else {
+        let Some(py_bin) = test_python() else {
             return;
         };
 
@@ -346,11 +352,7 @@ for line in sys.stdin:
 
     #[test]
     fn acp_client_selects_gemini_helium_model_and_sends_multimodal_image() {
-        let py_bin = if std::process::Command::new("python3").arg("--version").output().is_ok() {
-            "python3"
-        } else if std::process::Command::new("python").arg("--version").output().is_ok() {
-            "python"
-        } else {
+        let Some(py_bin) = test_python() else {
             return;
         };
 

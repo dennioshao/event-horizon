@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
+use eh_tier3::acp::{find_agent_binary, find_antigravity_binary};
 use reqwest::blocking::Client;
 use serde::Serialize;
 
@@ -215,11 +216,7 @@ fn detect_local_runtimes() -> Vec<DetectedRuntime> {
         },
     });
 
-    let agy_bin = find_on_path("agy").or_else(|| {
-        home.as_ref()
-            .map(|h| h.join(".local/bin/agy"))
-            .filter(|p| p.is_file())
-    });
+    let agy_bin = find_antigravity_binary();
     out.push(DetectedRuntime {
         id: "antigravity".into(),
         label: "Antigravity ACP (`agy acp` — Gemini Helium / Neon / Carbon)".into(),
@@ -230,11 +227,7 @@ fn detect_local_runtimes() -> Vec<DetectedRuntime> {
             .unwrap_or_else(|| "Install `agy` CLI to use Gemini Helium over ACP".into()),
     });
 
-    let claude_acp = find_on_path("claude-agent-acp").or_else(|| {
-        home.as_ref()
-            .map(|h| h.join(".local/bin/claude-agent-acp"))
-            .filter(|p| p.is_file())
-    });
+    let claude_acp = find_agent_binary("claude-agent-acp");
     out.push(DetectedRuntime {
         id: "claude".into(),
         label: "Claude Code ACP (`claude-agent-acp`)".into(),
@@ -245,11 +238,7 @@ fn detect_local_runtimes() -> Vec<DetectedRuntime> {
             .unwrap_or_else(|| "Not installed".into()),
     });
 
-    let codex_acp = find_on_path("codex-acp").or_else(|| {
-        home.as_ref()
-            .map(|h| h.join(".local/bin/codex-acp"))
-            .filter(|p| p.is_file())
-    });
+    let codex_acp = find_agent_binary("codex-acp");
     out.push(DetectedRuntime {
         id: "codex".into(),
         label: "Codex ACP (`codex-acp`)".into(),
