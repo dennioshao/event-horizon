@@ -294,7 +294,7 @@ pub fn parse_tier0_with_context(
     let norm: String = trimmed
         .chars()
         .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '#' || c.is_whitespace() {
+            if c.is_alphanumeric() || c == '#' || c.is_whitespace() {
                 c.to_ascii_lowercase()
             } else {
                 ' '
@@ -1471,8 +1471,11 @@ fn find_unique_element_match(
 
         // Pass 1: exact normalized match
         let exact: Vec<_> = cands.iter().filter(|(_, _, n)| n == &q).collect();
-        if exact.len() == 1 {
-            return Some((exact[0].0, exact[0].1.clone()));
+        // Ambiguous exact matches must not fall through to a different prefix match.
+        match exact.as_slice() {
+            [hit] => return Some((hit.0, hit.1.clone())),
+            [] => {}
+            _ => return None,
         }
 
         // Pass 2: prefix word-boundary match ("settings" -> "settings and more")
@@ -1924,7 +1927,7 @@ fn split_type_into(rest: &str) -> Option<(String, String, bool)> {
 fn normalize_label(s: &str) -> String {
     s.chars()
         .map(|c| {
-            if c.is_ascii_alphanumeric() || c.is_whitespace() {
+            if c.is_alphanumeric() || c.is_whitespace() {
                 c.to_ascii_lowercase()
             } else {
                 ' '
@@ -1983,6 +1986,69 @@ mod tests {
             hash: "h".into(),
             elapsed_ms: 1.0,
         }
+    }
+
+    #[test]
+    fn tier0_matches_chinese_labels_without_losing_the_click_target() {
+        let feel = FeelConfig::default();
+        let mut snap = sample_snap();
+        snap.elements[0].name = "设置".into();
+
+        // A missing snapshot or label must not turn a targeted click into ClickHere.
+        assert!(parse_tier0_command("click 设置", None, &feel).is_none());
+        assert!(parse_tier0_command("click 退出", Some(&snap), &feel).is_none());
+
+        for command in ["click 设置", "设置", "Click「设置」", "click #1"] {
+            let decision = parse_tier0_command(command, Some(&snap), &feel).unwrap();
+            assert_eq!(
+                decision.actions,
+                vec![Action::Press {
+                    snapshot_id: snap.snapshot_id,
+                    element_id: 1,
+                }],
+                "{command}"
+            );
+        }
+    }
+
+    #[test]
+    fn tier0_declines_duplicate_chinese_labels_even_with_a_unique_prefix_hit() {
+        let feel = FeelConfig::default();
+        let mut snap = sample_snap();
+        snap.elements[0].name = "设置".into();
+        let mut other = snap.elements[0].clone();
+        other.id = 3;
+        snap.elements.push(other.clone());
+        assert!(parse_tier0_command("click 设置", Some(&snap), &feel).is_none());
+
+        other.id = 4;
+        other.name = "设置 同步".into();
+        snap.elements.push(other);
+        assert!(parse_tier0_command("click 设置", Some(&snap), &feel).is_none());
+    }
+
+    #[test]
+    fn tier0_preserves_chinese_text_and_mixed_language_field_names() {
+        let feel = FeelConfig::default();
+        let mut snap = sample_snap();
+        snap.elements[1].name = "搜索 AI".into();
+        snap.elements[1].sensitive = false;
+        let mut other = snap.elements[1].clone();
+        other.id = 3;
+        other.name = "询问 AI".into();
+        snap.elements.push(other);
+
+        let decision =
+            parse_tier0_command("type 你好，世界 into 搜索 ai", Some(&snap), &feel).unwrap();
+        assert_eq!(
+            decision.actions,
+            vec![Action::SetValue {
+                snapshot_id: snap.snapshot_id,
+                element_id: 2,
+                text: "你好，世界".into(),
+                submit: false,
+            }]
+        );
     }
 
     #[test]
