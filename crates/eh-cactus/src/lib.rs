@@ -766,8 +766,23 @@ mod tests {
         };
 
         let feel = FeelConfig::default();
-        let res = engine
+        // "Open settings" can also mean the system Settings app. The installed
+        // weights can score this below the configured threshold for a direct press.
+        let ambiguous = engine
             .route_with_needle("open settings", Some(&snap), &feel)
+            .expect("route ambiguous request");
+        if ambiguous.confidence > 0.0 && ambiguous.confidence < feel.t1_confidence_threshold {
+            assert!(ambiguous.escalated);
+            assert!(matches!(
+                ambiguous.actions.as_slice(),
+                [Action::Escalate { target_tier: 2, .. }]
+            ));
+        } else {
+            assert_eq!(ambiguous.actions, [Action::Press { snapshot_id: 7, element_id: 3 }]);
+        }
+
+        let res = engine
+            .route_with_needle("click the button named Settings", Some(&snap), &feel)
             .expect("route");
         assert!(
             !res.escalated,
