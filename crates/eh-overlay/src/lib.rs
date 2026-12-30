@@ -89,6 +89,8 @@ pub struct OverlaySharedState {
 
 impl OverlaySharedState {
     pub fn new(config: OverlayConfig, backend_name: impl Into<String>) -> Self {
+        let mut cursor = AgentCursorState::default();
+        cursor.configure(config.cursor);
         Self {
             config,
             backend_name: backend_name.into(),
@@ -103,8 +105,69 @@ impl OverlaySharedState {
             dirty_tiles: None,
             abort_banner: None,
             voice_banner: None,
-            cursor: AgentCursorState::default(),
+            cursor,
         }
+    }
+
+    pub fn initialize_cursor(&mut self, monitor: Rect) {
+        let (x, y) = (monitor.x as f32, monitor.y as f32);
+        let (w, h) = (monitor.w as f32, monitor.h as f32);
+        self.cursor.set_monitor_bounds(x, y, w, h);
+        self.cursor.anchor = (x + w * 0.72, y + h * 0.72);
+        self.cursor.pos = self.cursor.anchor;
+        self.sync_cursor();
+    }
+
+    fn sync_cursor(&mut self) {
+        self.cursor.configure(self.config.cursor);
+        if !self.config.enabled {
+            self.cursor.hide();
+        } else if self.config.cursor.show_idle && !self.cursor.active {
+            self.cursor.enable_persistent(self.cursor.pos);
+        }
+    }
+
+    fn update_voice_cursor(&mut self, label: Option<&str>, ttl_ms: Option<u64>) {
+        if !self.config.enabled {
+            return;
+        }
+        let text = label.unwrap_or_default();
+        let upper = text.to_ascii_uppercase();
+        if upper.starts_with("MIC: SPEAKING") {
+            self.cursor.wake_speaking();
+            return;
+        }
+        if label.is_none() || upper.starts_with("MIC:") {
+            // A microphone status update must not cut a pointer flight short.
+            if self.cursor.mood == AgentCursorMood::Listening {
+                self.cursor.relax_or_hide();
+            }
+            return;
+        }
+        let (mood, tag) = if upper.contains("ERR") || upper.contains("BLOCKER") {
+            (AgentCursorMood::Abort, clean_cursor_action_tag(text))
+        } else if upper.contains("DONE") || upper.contains("COMPLETE") {
+            (AgentCursorMood::Done, "Done".into())
+        } else if upper.contains("THINKING")
+            || upper.contains("PLANNING")
+            || upper.contains("GUIDED [")
+            || upper.contains("AUTO E2E")
+            || upper.contains("RECOVERING")
+            || upper.starts_with("ACP:")
+        {
+            self.cursor.start_thinking_scan(Some("Thinking...".into()));
+            return;
+        } else {
+            (AgentCursorMood::Acting, clean_cursor_action_tag(text))
+        };
+
+        let ttl = ttl_ms.unwrap_or(self.config.highlight_ttl_ms).clamp(220, 1200);
+        let anchor = if self.cursor.active {
+            None
+        } else {
+            self.window_bounds.map(|b| b.center())
+        };
+        self.cursor.set_hover(anchor, mood, Some(tag), false, Some(ttl));
     }
 
     pub fn prune_expired(&mut self) {
@@ -302,7 +365,7 @@ pub trait OverlaySink: Send {
         self.notify_changed();
     }
 
-    /// Launch Doppler-violet exploratory scanning swoops across the workspace while AI is thinking.
+    /// Indicate planning at the current target.
     fn cursor_start_thinking(&self, label: Option<String>) {
         if let Ok(mut st) = self.shared().lock() {
             st.cursor.start_thinking_scan(label);
@@ -385,72 +448,16 @@ pub trait OverlaySink: Send {
                 (txt, exp)
             });
 
-            match label {
-                None => {
-                    if !st.cursor.keep_alive || st.cursor.mood == AgentCursorMood::Listening {
-                        st.cursor.relax_or_hide();
-                    }
-                }
-                Some(txt) => {
-                    let upper = txt.to_ascii_uppercase();
-                    if upper.starts_with("MIC: SPEAKING") {
-                        st.cursor.wake_speaking();
-                        return;
-                    }
-                    if upper.starts_with("MIC:") {
-                        if !st.cursor.keep_alive {
-                            st.cursor.relax_or_hide();
-                        }
-                        return;
-                    }
-                    let (mood, clean_tag, keep_alive) = if upper.contains("DONE")
-                        || upper.contains("COMPLETE")
-                    {
-                        (AgentCursorMood::Done, "Done".into(), false)
-                    } else if upper.contains("THINKING")
-                        || upper.contains("PLANNING")
-                        || upper.contains("GUIDED [")
-                        || upper.contains("AUTO E2E")
-                        || upper.contains("RECOVERING")
-                        || upper.starts_with("ACP:")
-                    {
-                        st.cursor.start_thinking_scan(Some("Thinking...".into()));
-                        return;
-                    } else if upper.contains("ERR") || upper.contains("BLOCKER") {
-                        (
-                            AgentCursorMood::Abort,
-                            clean_cursor_action_tag(&txt),
-                            false,
-                        )
-                    } else {
-                        (
-                            AgentCursorMood::Acting,
-                            clean_cursor_action_tag(&txt),
-                            false,
-                        )
-                    };
-
-                    let effective_ttl = if keep_alive {
-                        None
-                    } else {
-                        Some(ttl_ms.unwrap_or(st.config.highlight_ttl_ms).clamp(220, 1200))
-                    };
-                    let anchor = if st.cursor.active {
-                        None
-                    } else {
-                        st.window_bounds.map(|b| (b.x + b.w / 2, b.y + b.h / 2))
-                    };
-                    st.cursor
-                        .set_hover(anchor, mood, Some(clean_tag), keep_alive, effective_ttl);
-                }
-            }
+            st.update_voice_cursor(label.as_deref(), ttl_ms);
         }
         self.notify_changed();
     }
 
     fn show_demo(&self) {
         if let Ok(mut st) = self.shared().lock() {
-            st.config.enabled = true;
+            if !st.config.enabled {
+                return;
+            }
             let (ox, oy) = st
                 .window_bounds
                 .map(|b| (b.x, b.y))
@@ -464,10 +471,17 @@ pub trait OverlaySink: Send {
         let resp = {
             let mut st = self.shared().lock().unwrap();
             if let Some(v) = patch.enabled {
-                st.config.enabled = v;
-                if !v {
+                if v && !st.config.enabled {
+                    // Discard actions received while the overlay was switched off.
                     st.cursor.hide();
                 }
+                st.config.enabled = v;
+            }
+            if let Some(settings) = patch.cursor {
+                st.config.cursor = settings;
+            }
+            if patch.enabled.is_some() || patch.cursor.is_some() {
+                st.sync_cursor();
             }
             if let Some(v) = patch.show_badges {
                 st.config.show_badges = v;

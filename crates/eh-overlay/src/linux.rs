@@ -144,20 +144,8 @@ impl LinuxHudOverlay {
                     }
                 });
 
-                // Keep the floaty rounded-arrowhead cursor continuously alive on screen while EH is open!
-                let init_mon = primary_monitor_rect(&win);
-                let start_anchor = (
-                    init_mon.x as f32 + init_mon.w as f32 * 0.72,
-                    init_mon.y as f32 + (init_mon.h as f32 * 0.72).max(160.0),
-                );
                 if let Ok(mut st) = shared_bg.lock() {
-                    st.cursor.set_monitor_bounds(
-                        init_mon.x as f32,
-                        init_mon.y as f32,
-                        init_mon.w as f32,
-                        init_mon.h as f32,
-                    );
-                    st.cursor.enable_persistent(start_anchor);
+                    st.initialize_cursor(primary_monitor_rect(&win));
                 }
                 dirty_bg.store(true, Ordering::Release);
 
@@ -185,7 +173,7 @@ impl LinuxHudOverlay {
                             Err(_) => return glib::ControlFlow::Continue,
                         };
                         let was_dirty = dirty_tick.swap(false, Ordering::AcqRel);
-                        let is_anim = st.cursor.active && st.config.enabled;
+                        let is_anim = st.cursor.needs_animation() && st.config.enabled;
                         let has_timed = st.next_expiry_ms().is_some();
                         if !was_dirty && !is_anim && !has_timed {
                             return glib::ControlFlow::Continue;

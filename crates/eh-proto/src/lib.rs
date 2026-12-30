@@ -334,6 +334,8 @@ pub struct OverlayConfigParams {
     pub max_badges: Option<usize>,
     #[serde(default)]
     pub badge_scale: Option<u8>,
+    #[serde(default)]
+    pub cursor: Option<eh_core::CursorSettings>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -10,6 +10,8 @@ name = "event-horizon"
 path = "src/main.rs"
 
 [dependencies]
+base64.workspace = true
+eh-overlay.workspace = true
 eh-audio = { workspace = true }
 eh-core = { workspace = true }
 eh-llama = { workspace = true }

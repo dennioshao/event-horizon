@@ -9,6 +9,7 @@
 //! - Silent background `ehd.exe` lifecycle manager, System Tray menu, and global hotkeys
 //!   (`Ctrl+Shift+Space` focus command bar, `Alt+Shift+Space` toggle mic, `Esc x2` emergency stop).
 
+mod cursor_preview;
 mod daemon;
 mod downloader;
 
@@ -34,8 +35,8 @@ use crate::downloader::{inspect_inventory, install_pack, DownloadProgress};
 const PILL_HTML: &str = include_str!("ui_pill.html");
 const HUB_HTML: &str = include_str!("ui_hub.html");
 
-const PILL_W: f64 = 604.0;
-const PILL_H: f64 = 64.0;
+const PILL_W: f64 = 496.0;
+const PILL_H: f64 = 56.0;
 
 #[derive(Debug)]
 enum UserEvent {
@@ -46,6 +47,7 @@ enum UserEvent {
     InventoryUpdated(String),
     ConfigLoaded(String),
     Toast(String, bool),
+    PillError(String),
     TrayToggleBar,
     TrayToggleMic,
     TrayOpenHub(&'static str),
@@ -163,7 +165,7 @@ fn main() {
             .default_vbox()
             .expect("GTK floating pill window missing default_vbox");
         // WebKitGTK defaults to a 200px tall natural size request; wrap in a GtkFixed or
-        // constrain the GTK window + child directly so the pill stays an exact 604x64 stadium!
+        // constrain the GTK window and child directly to keep the bar at its requested size.
         let wv = pill_wv_builder
             .build_gtk(vbox)
             .expect("failed creating floating pill WebView");
@@ -246,8 +248,8 @@ fn main() {
     let item_bar = MenuItem::new("Show / Focus Command Bar (Ctrl+Shift+Space)", true, None);
     let item_mic = MenuItem::new("Toggle Microphone (Alt+Shift+Space)", true, None);
     let item_setup = MenuItem::new("Control Center...", true, None);
-    let item_brain = MenuItem::new("AI Brain & Models...", true, None);
-    let item_settings = MenuItem::new("Voice & Feel...", true, None);
+    let item_brain = MenuItem::new("Models...", true, None);
+    let item_settings = MenuItem::new("Voice & Safety...", true, None);
     let item_abort = MenuItem::new("Emergency Stop (Esc x2)", true, None);
     let item_quit = MenuItem::new("Quit Event Horizon", true, None);
     let _ = menu.append(&item_bar);
@@ -427,6 +429,7 @@ fn main() {
     // -------------------------------------------------------------------------
     let mut hub_visible = first_run_needs_setup;
     let mut pill_visible = true;
+    let mut preview = cursor_preview::CursorPreview::default();
 
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
@@ -488,6 +491,11 @@ fn main() {
                     let script =
                         format!("window.__ehConfigLoaded && window.__ehConfigLoaded({json_str});");
                     let _ = hub_webview.evaluate_script(&script);
+                }
+
+                UserEvent::PillError(msg) => {
+                    let script = format!("window.__ehToast?.({});", json!(msg));
+                    let _ = pill_webview.evaluate_script(&script);
                 }
 
                 UserEvent::Toast(msg, is_err) => {
@@ -590,15 +598,17 @@ fn main() {
                         }
                         "toggle_mic" => {
                             let d = Arc::clone(&daemon);
+                            let px = proxy.clone();
                             let currently_listening = last_listening.load(Ordering::Relaxed);
-                            let fg = prev_fg_hwnd.load(Ordering::Relaxed);
-                            restore_foreground(fg);
+                            restore_foreground(prev_fg_hwnd.load(Ordering::Relaxed));
                             std::thread::spawn(move || {
-                                if currently_listening {
-                                    let _ = d.call(methods::VOICE_STOP, json!({}));
+                                let result = if currently_listening {
+                                    d.call(methods::VOICE_STOP, json!({}))
                                 } else {
-                                    let _ =
-                                        d.call(methods::VOICE_START, json!({ "allowLive": true }));
+                                    d.call(methods::VOICE_START, json!({ "allowLive": true }))
+                                };
+                                if let Err(e) = result {
+                                    let _ = px.send_event(UserEvent::PillError(e));
                                 }
                             });
                         }
@@ -617,13 +627,16 @@ fn main() {
                                 let fg = prev_fg_hwnd.load(Ordering::Relaxed);
                                 restore_foreground(fg);
                                 let d = Arc::clone(&daemon);
+                                let px = proxy.clone();
                                 std::thread::spawn(move || {
                                     // Brief yield so Windows finishes restoring target app focus
                                     std::thread::sleep(Duration::from_millis(100));
-                                    let _ = d.call(
+                                    if let Err(e) = d.call(
                                         methods::UI_SUBMIT,
                                         json!({ "text": text, "allowLive": true }),
-                                    );
+                                    ) {
+                                        let _ = px.send_event(UserEvent::PillError(e));
+                                    }
                                 });
                             }
                         }
@@ -670,17 +683,18 @@ fn main() {
                                         if let Ok(s) = serde_json::to_string(&saved) {
                                             let _ = px.send_event(UserEvent::ConfigLoaded(s));
                                         }
-                                        if want_restart {
-                                            let _ = d.restart();
-                                        }
-                                        let _ = px.send_event(UserEvent::Toast(
-                                            if want_restart {
-                                                "Settings saved and runtime reloaded!".into()
-                                            } else {
-                                                "Settings saved and applied live!".into()
-                                            },
-                                            false,
-                                        ));
+                                        let result = if want_restart {
+                                            d.restart().map(|_| "Settings saved. Service restarted.")
+                                        } else {
+                                            Ok("Settings applied.")
+                                        };
+                                        let _ = px.send_event(match result {
+                                            Ok(msg) => UserEvent::Toast(msg.into(), false),
+                                            Err(e) => UserEvent::Toast(
+                                                format!("Saved, but the service could not restart. {e}"),
+                                                true,
+                                            ),
+                                        });
                                     }
                                     Err(e) => {
                                         let _ = px.send_event(UserEvent::Toast(
@@ -713,19 +727,15 @@ fn main() {
                                 let _ = d.call(methods::VOICE_STOP, json!({}));
                             });
                         }
-                        "finish_setup" => {
-                            let dev = msg["device"].as_str().map(|s| s.to_string());
+                        "open_bar" => {
                             hub_window.set_visible(false);
                             hub_visible = false;
-                            pill_window.set_visible(true);
-                            pill_visible = true;
-                            let d = Arc::clone(&daemon);
-                            std::thread::spawn(move || {
-                                let _ = d.call(
-                                    methods::VOICE_START,
-                                    json!({ "device": dev, "allowLive": true }),
-                                );
-                            });
+                            let _ = proxy.send_event(UserEvent::HotkeyFocusBar);
+                        }
+                        "cursor_frame" => {
+                            if let Ok(req) = serde_json::from_value(msg) {
+                                let _ = hub_webview.evaluate_script(&preview.render(req));
+                            }
                         }
                         "install_pack" => {
                             let pack_id = msg["packId"].as_str().unwrap_or("").to_string();

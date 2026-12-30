@@ -264,6 +264,9 @@ impl Controller {
     }
 
     pub fn overlay_config(&mut self, patch: OverlayConfigParams) -> OverlayStatusResponse {
+        if let Some(settings) = patch.cursor {
+            self.config.overlay.cursor = settings;
+        }
         let st = self.overlay.apply_config(patch);
         self.config.overlay.enabled = st.enabled;
         self.config.overlay.show_badges = st.show_badges;
@@ -411,6 +414,7 @@ impl Controller {
             highlight_ttl_ms: Some(cfg.overlay.highlight_ttl_ms),
             max_badges: Some(cfg.overlay.max_badges),
             badge_scale: Some(cfg.overlay.badge_scale),
+            cursor: Some(cfg.overlay.cursor),
         });
         let installed_apps = self.os.installed_app_names();
         self.router.set_vocabulary_context(

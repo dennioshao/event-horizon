@@ -195,7 +195,7 @@ unsafe fn repaint_overlay(hwnd: HWND) {
             st.prune_expired();
             let expiry = st.next_expiry_ms();
             let input = st.build_render_input();
-            let c_active = st.cursor.active && st.config.enabled;
+            let c_active = st.cursor.needs_animation() && st.config.enabled;
             if input.is_none() {
                 st.visible = false;
                 st.drawn_badges = 0;
@@ -454,24 +454,10 @@ impl Win32HudOverlay {
 
                 let _ = init_tx.send(Ok((hwnd.0 as usize, excluded)));
 
-                // Keep the floaty rounded-arrowhead cursor continuously visible on screen while EH is open
                 if let Ok(mut st) = shared_for_thread.lock() {
-                    let mon = target_monitor_rect(None);
-                    let start_anchor = (
-                        mon.x as f32 + mon.w as f32 * 0.72,
-                        mon.y as f32 + (mon.h as f32 * 0.72).max(160.0),
-                    );
-                    st.cursor.set_monitor_bounds(
-                        mon.x as f32,
-                        mon.y as f32,
-                        mon.w as f32,
-                        mon.h as f32,
-                    );
-                    st.cursor.enable_persistent(start_anchor);
+                    st.initialize_cursor(target_monitor_rect(None));
                 }
-                unsafe {
-                    let _ = PostMessageW(hwnd, WM_APP_REFRESH, WPARAM(0), LPARAM(0));
-                }
+                let _ = PostMessageW(hwnd, WM_APP_REFRESH, WPARAM(0), LPARAM(0));
 
                 let mut msg = MSG::default();
                 while GetMessageW(&mut msg, None, 0, 0).as_bool() {

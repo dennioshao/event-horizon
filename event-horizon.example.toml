@@ -52,6 +52,15 @@ highlight_ttl_ms = 450
 max_badges = 80
 badge_scale = 2
 
+[overlay.cursor]
+# Visual motion only. This does not change the timing of desktop actions.
+speed = "balanced" # deliberate | balanced | swift
+size_percent = 100 # 75 to 150
+show_idle = true
+trail = true
+ripples = true
+reduced_motion = false
+
 [voice]
 cactus_dir = "models/cactus"
 threads = 4

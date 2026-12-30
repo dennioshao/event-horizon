@@ -1,714 +1,239 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Event Horizon</title>
 <style>
-  :root {
-    --void: #05060b;
-    --void-elev: #0a0c14;
-    --border: rgba(251, 191, 36, 0.22);
-    --text: #fafaf9;
-    --muted: #a1a1aa;
-    --gold: #fbbf24;
-    --amber: #f97316;
-    --corona: #fef3c7;
-    --violet: #a78bfa;
-    --blue: #60a5fa;
-    --mint: #34d399;
-    --crimson: #ef4444;
+  * { box-sizing:border-box; user-select:none; -webkit-user-select:none }
+  html,body { width:100%; height:100%; margin:0; overflow:hidden; background:transparent; color:#fafafa;
+    font:14px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif }
+  #pill {
+    --accent:#ffb781;
+    height:100%; display:flex; align-items:center; padding:0 10px 0 7px; gap:4px;
+    background:radial-gradient(85px 60px at 24px 50%,#ff984916,transparent),linear-gradient(#242429,#151518);
+    border:1px solid #ffffff42; border-radius:100px; box-shadow:inset 0 1px #ffffff12,inset 0 -1px #0006;
+    transition:border-color .18s;
   }
-
-  * {
-    box-sizing: border-box;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-
-  html, body {
-    margin: 0;
-    padding: 0;
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-    background: transparent !important;
-    font-family: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
-    color: var(--text);
-  }
-
-  .stage {
-    width: 100%;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    background: transparent !important;
-  }
-
-  .pill {
-    position: relative;
-    width: 100%;
-    height: 64px;
-    max-height: 64px;
-    border-radius: 32px;
-    background:
-      radial-gradient(120px 64px at 36px 50%, rgba(249, 115, 22, 0.14), transparent 72%),
-      linear-gradient(180deg, #0b0d16 0%, #05060b 100%);
-    border: 1.5px solid rgba(251, 191, 36, 0.24);
-    box-shadow:
-      inset 0 1px 0 rgba(254, 243, 199, 0.14),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.65);
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    padding: 0 11px 0 10px;
-    transition: border-color 180ms ease, box-shadow 220ms ease, background 220ms ease;
-    overflow: hidden;
-  }
-
-  .pill[data-mood="listening"] {
-    border-color: rgba(251, 191, 36, 0.62);
-    box-shadow:
-      inset 0 0 22px rgba(245, 158, 11, 0.14),
-      inset 0 1px 0 rgba(254, 243, 199, 0.26);
-  }
-
-  .pill[data-mood="speaking"] {
-    border-color: rgba(254, 243, 199, 0.88);
-    background:
-      radial-gradient(150px 72px at 40px 50%, rgba(251, 191, 36, 0.26), transparent 72%),
-      linear-gradient(180deg, #0f101a 0%, #06070d 100%);
-    box-shadow:
-      inset 0 0 26px rgba(251, 191, 36, 0.22),
-      inset 0 1px 0 rgba(255, 251, 235, 0.42);
-  }
-
-  .pill[data-mood="thinking"] {
-    border-color: rgba(167, 139, 250, 0.85);
-    background:
-      radial-gradient(150px 72px at 40px 50%, rgba(139, 92, 246, 0.25), transparent 72%),
-      linear-gradient(180deg, #0c0d1b 0%, #05060e 100%);
-    box-shadow:
-      inset 0 0 26px rgba(139, 92, 246, 0.24),
-      inset 0 1px 0 rgba(196, 181, 253, 0.35);
-  }
-
-  .pill[data-mood="acting"] {
-    border-color: rgba(249, 115, 22, 0.92);
-    background:
-      radial-gradient(160px 72px at 40px 50%, rgba(249, 115, 22, 0.28), transparent 72%),
-      linear-gradient(180deg, #110e15 0%, #06060b 100%);
-    box-shadow:
-      inset 0 0 26px rgba(249, 115, 22, 0.24),
-      inset 0 1px 0 rgba(253, 186, 116, 0.40);
-  }
-
-  .pill[data-mood="paused"] {
-    border-color: rgba(245, 158, 11, 0.65);
-  }
-
-  .pill[data-mood="aborted"] {
-    border-color: rgba(239, 68, 68, 0.95);
-    background:
-      radial-gradient(150px 72px at 40px 50%, rgba(239, 68, 68, 0.25), transparent 72%),
-      linear-gradient(180deg, #160a0d 0%, #080507 100%);
-    box-shadow: inset 0 0 24px rgba(239, 68, 68, 0.28);
-  }
-
-  .pill.typing {
-    border-color: rgba(251, 191, 36, 0.92);
-    background:
-      radial-gradient(130px 64px at 36px 50%, rgba(251, 191, 36, 0.16), transparent 72%),
-      #090b13;
-  }
-
-  /* Left: Draggable Black Hole Singularity + Equalizer */
-  .orb-zone {
-    flex: 0 0 auto;
-    height: 44px;
-    border-radius: 22px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(251, 191, 36, 0.14);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0 11px 0 8px;
-    cursor: grab;
-    gap: 9px;
-  }
-  .orb-zone:active { cursor: grabbing; }
-
-  /* Animated Event Horizon Black Hole Singularity */
-  .singularity {
-    position: relative;
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .photon-ring {
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    background: conic-gradient(
-      from 0deg,
-      rgba(251, 191, 36, 0.15) 0deg,
-      rgba(254, 243, 199, 0.95) 65deg,
-      rgba(249, 115, 22, 0.90) 140deg,
-      rgba(251, 191, 36, 0.20) 220deg,
-      rgba(254, 243, 199, 0.72) 300deg,
-      rgba(251, 191, 36, 0.15) 360deg
-    );
-    animation: eh-orbit 7.5s linear infinite;
-    box-shadow: 0 0 11px rgba(249, 115, 22, 0.45);
-    opacity: 0.72;
-    transition: opacity 180ms ease, filter 180ms ease;
-  }
-
-  .void-core {
-    position: relative;
-    width: 17px;
-    height: 17px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 50% 50%, #000000 68%, #09070d 100%);
-    box-shadow:
-      0 0 0 1px rgba(254, 243, 199, 0.55),
-      inset 0 0 4px #000000;
-    z-index: 2;
-  }
-
-  .accretion-slash {
-    position: absolute;
-    width: 30px;
-    height: 7px;
-    border-radius: 50%;
-    border: 1.3px solid rgba(254, 243, 199, 0.65);
-    border-top-color: transparent;
-    border-left-color: rgba(249, 115, 22, 0.8);
-    transform: rotate(-16deg);
-    pointer-events: none;
-    z-index: 3;
-    opacity: 0.78;
-  }
-
-  .pill[data-mood="listening"] .photon-ring {
-    opacity: 0.92;
-    animation-duration: 5.5s;
-    box-shadow: 0 0 13px rgba(251, 191, 36, 0.55);
-  }
-  .pill[data-mood="speaking"] .photon-ring {
-    opacity: 1;
-    animation-duration: 2.0s;
-    box-shadow: 0 0 16px rgba(254, 243, 199, 0.75);
-  }
-  .pill[data-mood="thinking"] .photon-ring {
-    opacity: 1;
-    animation-duration: 1.2s;
-    background: conic-gradient(
-      from 0deg,
-      rgba(96, 165, 250, 0.15) 0deg,
-      rgba(224, 231, 255, 0.98) 70deg,
-      rgba(139, 92, 246, 0.95) 155deg,
-      rgba(96, 165, 250, 0.2) 240deg,
-      rgba(196, 181, 253, 0.85) 315deg,
-      rgba(96, 165, 250, 0.15) 360deg
-    );
-    box-shadow: 0 0 16px rgba(139, 92, 246, 0.78);
-  }
-  .pill[data-mood="thinking"] .accretion-slash {
-    border-color: rgba(196, 181, 253, 0.78);
-    border-top-color: transparent;
-  }
-  .pill[data-mood="acting"] .photon-ring {
-    opacity: 1;
-    animation-duration: 1.0s;
-    box-shadow: 0 0 18px rgba(249, 115, 22, 0.85);
-  }
-  .pill[data-mood="aborted"] .photon-ring {
-    opacity: 1;
-    animation-duration: 4s;
-    background: conic-gradient(from 0deg, #991b1b, #fca5a5, #ef4444, #991b1b);
-    box-shadow: 0 0 15px rgba(239, 68, 68, 0.8);
-  }
-
-  @keyframes eh-orbit {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
-  }
-
-  .wave {
-    display: flex;
-    align-items: center;
-    gap: 2.5px;
-    height: 22px;
-  }
-  .wave-bar {
-    width: 2.8px;
-    height: 4px;
-    border-radius: 2px;
-    background: rgba(161, 161, 170, 0.38);
-    transition: background 140ms ease;
-  }
-  .pill[data-mood="listening"] .wave-bar {
-    background: linear-gradient(180deg, #fde68a, #f59e0b);
-  }
-  .pill[data-mood="speaking"] .wave-bar {
-    background: linear-gradient(180deg, #fffbeb, #fbbf24, #f97316);
-  }
-  .pill[data-mood="thinking"] .wave-bar {
-    background: linear-gradient(180deg, #e0e7ff, #a78bfa, #60a5fa);
-  }
-  .pill[data-mood="acting"] .wave-bar {
-    background: linear-gradient(180deg, #fef3c7, #f97316);
-  }
-  .pill[data-mood="aborted"] .wave-bar {
-    background: rgba(248, 113, 113, 0.85);
-  }
-
-  /* Center: Live Speech Transcript & Inline Type Box */
-  .center {
-    flex: 1 1 auto;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    cursor: text;
-    padding: 4px 2px;
-  }
-
-  .primary-row {
-    display: flex;
-    align-items: center;
-    min-height: 23px;
-    overflow: hidden;
-  }
-
-  .transcript-view {
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 1.3;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: var(--text);
-    width: 100%;
-  }
-
-  .tx-placeholder { color: rgba(212, 212, 216, 0.52); font-weight: 400; }
-  .tx-confirmed { color: #fafaf9; font-weight: 550; }
-  .tx-pending { color: #fde68a; font-style: italic; opacity: 0.92; }
-
-  .cmd-input {
-    display: none;
-    width: 100%;
-    background: transparent;
-    border: none;
-    outline: none;
-    color: #ffffff;
-    font-size: 14px;
-    font-weight: 500;
-    font-family: inherit;
-    padding: 0;
-    margin: 0;
-    user-select: text;
-    -webkit-user-select: text;
-  }
-  .cmd-input::placeholder { color: rgba(161, 161, 170, 0.65); font-weight: 400; }
-
-  .pill.typing .transcript-view { display: none; }
-  .pill.typing .cmd-input { display: block; }
-
-  .meta-row {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    margin-top: 2px;
-    font-size: 11px;
-    color: var(--muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 1px 7px;
-    border-radius: 999px;
-    font-size: 9.8px;
-    font-weight: 650;
-    letter-spacing: 0.04em;
-    background: rgba(161, 161, 170, 0.14);
-    color: #d4d4d8;
-    flex-shrink: 0;
-  }
-  .chip.live { background: rgba(251, 191, 36, 0.16); color: #fde68a; }
-  .chip.speak { background: rgba(249, 115, 22, 0.24); color: #ffedd5; }
-  .chip.think { background: rgba(139, 92, 246, 0.24); color: #ddd6fe; }
-  .chip.act { background: rgba(249, 115, 22, 0.24); color: #fed7aa; }
-  .chip.warn { background: rgba(245, 158, 11, 0.22); color: #fde68a; }
-  .chip.err { background: rgba(239, 68, 68, 0.26); color: #fecaca; }
-
-  .meta-detail {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: rgba(161, 161, 170, 0.88);
-  }
-
-  /* Right Controls */
-  .controls {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    gap: 5px;
-  }
-
-  .icon-btn {
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    background: rgba(255, 255, 255, 0.04);
-    color: #d4d4d8;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: background 140ms ease, color 140ms ease, border-color 140ms ease, transform 90ms ease;
-    padding: 0;
-  }
-  .icon-btn:hover {
-    background: rgba(251, 191, 36, 0.12);
-    border-color: rgba(251, 191, 36, 0.35);
-    color: #fffbeb;
-  }
-  .icon-btn:active { transform: scale(0.94); }
-
-  .icon-btn.mic-on {
-    background: rgba(251, 191, 36, 0.16);
-    border-color: rgba(251, 191, 36, 0.58);
-    color: #fde68a;
-  }
-  .icon-btn.mic-on:hover {
-    background: rgba(251, 191, 36, 0.28);
-    color: #fffbeb;
-  }
-
-  .icon-btn.stop-btn {
-    display: none;
-    background: rgba(239, 68, 68, 0.22);
-    border-color: rgba(248, 113, 113, 0.72);
-    color: #fca5a5;
-  }
-  .icon-btn.stop-btn.visible { display: flex; }
-  .icon-btn.stop-btn:hover {
-    background: rgba(239, 68, 68, 0.38);
-    color: #ffffff;
-  }
-
-  .icon-btn.subtle {
-    width: 32px;
-    height: 32px;
-    border-color: transparent;
-    background: transparent;
-    color: rgba(161, 161, 170, 0.78);
-  }
-  .icon-btn.subtle:hover {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: transparent;
-    color: #fafaf9;
-  }
-
-  svg { width: 16px; height: 16px; stroke-width: 2; }
+  #pill[data-mood=thinking] { --accent:#bcabff }
+  #pill[data-mood=done] { --accent:#85eac0 }
+  #pill[data-mood=aborted],#pill[data-mood=error] { --accent:#ff918a }
+  #pill:focus-within,#pill[data-mood=speaking] { border-color:var(--accent) }
+  #dragZone { display:grid; place-items:center; height:100%; padding:0 3px; cursor:grab; color:var(--accent) }
+  #dragZone:active { cursor:grabbing }
+  .mark { width:35px; height:35px; filter:drop-shadow(0 0 5px #ff945435); transition:color .2s }
+  [data-mood=thinking] .mark,[data-mood=acting] .mark { animation:breathe 1.6s ease-in-out infinite }
+  @keyframes breathe { 50% { transform:scale(.85) rotate(16deg); filter:drop-shadow(0 0 5px currentColor) } }
+  .wave { display:flex; align-items:center; gap:2px; margin:0 4px; color:var(--accent) }
+  .wave i { width:2px; height:22px; background:currentColor; border-radius:4px; transition:transform .095s ease-out }
+  #center { flex:1; min-width:0; position:relative; display:flex; flex-direction:column;
+    justify-content:center; height:100%; cursor:text; margin:0 6px; gap:1px }
+  #line,#detail { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:20px }
+  #line { font-size:14px; font-weight:500; color:#fafafa }
+  #line.live { direction:rtl; text-align:left }
+  #line.idle { color:#d5d4d9; font-weight:400 }
+  #pending { color:var(--accent) }
+  #detail { font-size:11.5px; line-height:16px; color:#b8b7bf }
+  #status { color:var(--accent); font-weight:600 }
+  #summary:not(:empty)::before { content:" · "; color:#99999f }
+  #cmdInput { font:inherit; color:white; caret-color:var(--accent); outline:0; border:0; padding:0;
+    height:21px; user-select:text; -webkit-user-select:text; background:none; width:100% }
+  #cmdInput::placeholder { color:#b7b7be }
+  kbd { font-family:inherit; font-size:11px; color:#c2c2ca; padding:2px 6px 3px;
+    border-radius:6px; border:1px solid #ffffff24; margin-right:7px; white-space:nowrap }
+  button { display:grid; place-items:center; background:none; color:#c5c4cb; cursor:pointer;
+    width:31px; height:32px; border-radius:50%; padding:0; border:0; transition:background .16s,color .16s,transform .1s }
+  button:hover { background:#ffffff15; color:#fff }
+  button:active { transform:scale(.93) }
+  button:focus-visible { outline:2px solid var(--accent); outline-offset:1px }
+  button:disabled { opacity:.55; cursor:default }
+  button svg { height:17px; width:17px; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; fill:none }
+  #micBtn,#sendBtn,#stopBtn { width:36px; height:36px; background:#ffffff14; color:white }
+  #micBtn:hover { background:#ffffff28 }
+  #micBtn[aria-pressed=true],#sendBtn { color:#27160c; background:#ffbc89 }
+  #stopBtn { color:#fff; background:#e0534d }
+  #sendBtn:hover,#stopBtn:hover,#micBtn[aria-pressed=true]:hover { filter:brightness(1.12) }
+  #sendBtn svg,#micBtn svg { width:19px; height:19px }
+  .divider { width:1px; height:18px; background:#ffffff24; margin:0 3px 0 6px }
+  [hidden] { display:none !important }
+  @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important } }
 </style>
 </head>
 <body>
-<div class="stage">
-  <div id="pill" class="pill" data-mood="idle">
-    <div id="dragZone" class="orb-zone" title="Drag to move Event Horizon">
-      <div class="singularity">
-        <div class="photon-ring"></div>
-        <div class="void-core"></div>
-        <div class="accretion-slash"></div>
-      </div>
-      <div class="wave" id="wave">
-        <span class="wave-bar"></span>
-        <span class="wave-bar"></span>
-        <span class="wave-bar"></span>
-        <span class="wave-bar"></span>
-        <span class="wave-bar"></span>
-        <span class="wave-bar"></span>
-        <span class="wave-bar"></span>
-      </div>
-    </div>
-
-    <div id="centerZone" class="center" title="Click to type a command (Ctrl+Shift+Space)">
-      <div class="primary-row">
-        <div id="transcriptView" class="transcript-view">
-          <span class="tx-placeholder">Initializing Event Horizon…</span>
-        </div>
-        <input
-          id="cmdInput"
-          class="cmd-input"
-          type="text"
-          autocomplete="off"
-          spellcheck="false"
-          placeholder="Speak or type a command… (Enter to run, Esc to cancel)"
-        />
-      </div>
-      <div class="meta-row">
-        <span id="statusChip" class="chip">BOOT</span>
-        <span id="metaDetail" class="meta-detail">Ctrl+Shift+Space type • Alt+Shift+Space mic • Esc×2 stop</span>
-      </div>
-    </div>
-
-    <div class="controls">
-      <button id="micBtn" class="icon-btn" title="Toggle Microphone (Alt+Shift+Space)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="9" y="2" width="6" height="11" rx="3"></rect>
-          <path d="M5 10v2a7 7 0 0 0 14 0v-2"></path>
-          <line x1="12" y1="19" x2="12" y2="22"></line>
-        </svg>
-      </button>
-
-      <button id="stopBtn" class="icon-btn stop-btn" title="Emergency Stop (Esc × 2)">
-        <svg viewBox="0 0 24 24" fill="currentColor" stroke="none">
-          <rect x="6" y="6" width="12" height="12" rx="2.5"></rect>
-        </svg>
-      </button>
-
-      <button id="hubBtn" class="icon-btn subtle" title="Control Center & Settings">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="3"></circle>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-        </svg>
-      </button>
-
-      <button id="hideBtn" class="icon-btn subtle" title="Hide to System Tray (Ctrl+Shift+Space to reopen)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
-    </div>
+<div id="pill" data-mood="idle">
+  <div id="dragZone" title="Drag to move Event Horizon"><svg class="mark" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="flare" x1=".15" x2=".78" y1=".1" y2=".98">
+          <stop stop-color="#fffbe4"/><stop offset=".38" stop-color="currentColor"/><stop offset=".74" stop-color="currentColor" stop-opacity=".3"/><stop offset="1" stop-color="#ffe1b3"/>
+        </linearGradient>
+      </defs>
+      <g transform="rotate(-23 22 22)">
+        <ellipse cx="22" cy="22" rx="21" ry="5" stroke="currentColor" opacity=".65"/>
+        <circle cx="22" cy="22" r="13" stroke="url(#flare)" stroke-width="3.5" fill="#100f12"/>
+        <circle cx="22" cy="22" r="10.7" stroke="currentColor" opacity=".72" stroke-width=".7"/>
+        <path fill="url(#flare)" d="M1 22 Q8 26 22 25 Q36 24 43 22 Q38 28 22 28 Q6 28 1 22Z"/>
+        <path d="M2 23Q18 29 42 22" stroke="#fff2d7" stroke-width="1.1" stroke-linecap="round"/>
+      </g>
+    </svg></div>
+  <div id="wave" class="wave" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div id="center" title="Type a command (Ctrl+Shift+Space)">
+    <div id="line"><bdi><span id="confirmed">Connecting…</span><span id="pending"></span></bdi></div>
+    <input id="cmdInput" type="text" autocomplete="off" spellcheck="false" aria-label="Command" hidden>
+    <div id="detail" role="status" hidden><span id="status"></span><span id="summary"></span></div>
   </div>
+  <kbd id="shortcut" hidden>Ctrl ⇧ Space</kbd>
+  <button id="sendBtn" title="Send command (Enter)" hidden><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+  <button id="micBtn" title="Turn on microphone (Alt+Shift+Space)" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button>
+  <button id="stopBtn" title="Stop task (Esc twice)" hidden><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" stroke="none"/></svg></button>
+  <span class="divider"></span>
+  <button id="hubBtn" title="Control center"><svg viewBox="0 0 24 24"><path d="m9.4 4 .6-2h4l.6 2 2.9 1.7 2.1-.4 2 3.5-1.5 1.6v3.2l1.5 1.6-2 3.5-2.1-.4-2.9 1.7-.6 2h-4l-.6-2-2.9-1.7-2.1.4-2-3.5 1.5-1.6v-3.2L2.4 8.8l2-3.5 2.1.4Z"/><circle cx="12" cy="12" r="3.5"/></svg></button>
+  <button id="hideBtn" title="Hide to tray (Ctrl+Shift+Space to reopen)"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
 </div>
-
 <script>
-(function() {
-  const pill = document.getElementById("pill");
-  const dragZone = document.getElementById("dragZone");
-  const centerZone = document.getElementById("centerZone");
-  const transcriptView = document.getElementById("transcriptView");
-  const cmdInput = document.getElementById("cmdInput");
-  const statusChip = document.getElementById("statusChip");
-  const metaDetail = document.getElementById("metaDetail");
-  const micBtn = document.getElementById("micBtn");
-  const stopBtn = document.getElementById("stopBtn");
-  const hubBtn = document.getElementById("hubBtn");
-  const hideBtn = document.getElementById("hideBtn");
-  const bars = Array.from(document.querySelectorAll(".wave-bar"));
-
-  let state = {
-    uiMood: "idle",
-    listening: false,
-    speaking: false,
-    audioLevel: 0,
-    liveTranscript: "",
-    livePending: "",
-    lastTranscript: "",
-    lastActionSummary: "",
-    sessionActive: false,
-    sessionGoal: "",
-    sessionStep: 0,
-    sessionMaxSteps: 60,
-    activeApp: "",
-    dryRun: false,
-    whistleLoaded: false,
-    daemonOnline: false
-  };
-
-  let smoothAudio = 0;
-  let typingMode = false;
-  let animPhase = 0;
-
-  function post(obj) {
-    if (window.ipc && window.ipc.postMessage) {
-      window.ipc.postMessage(JSON.stringify(obj));
-    }
+(() => {
+  const $ = id => document.getElementById(id);
+  const input = $("cmdInput");
+  const bars = [...$("wave").children];
+  const measure = document.createElement("canvas").getContext("2d");
+  const font = getComputedStyle($("line"));
+  measure.font = font.fontWeight + " " + font.fontSize + " " + font.fontFamily;
+  const weights = [.4,.73,.5,1,.62,.84,.35];
+  let state = {}, editing = false, notice = "", noticeTimer, resultUntil = 0;
+  const post = (cmd, extra = {}) => window.ipc?.postMessage(JSON.stringify({cmd, ...extra}));
+  function text(id, value) {
+    if ($(id).textContent !== value) $(id).textContent = value;
   }
 
-  function escapeHtml(str) {
-    return String(str || "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;");
-  }
-
-  function enterTyping(prefill) {
-    typingMode = true;
-    pill.classList.add("typing");
-    if (typeof prefill === "string") cmdInput.value = prefill;
-    cmdInput.placeholder = state.sessionActive
-      ? "Steer active task live… (Enter to steer, Esc to cancel)"
-      : "Type a command or goal… (Enter to run, Esc to cancel)";
-    setTimeout(() => { cmdInput.focus(); cmdInput.select(); }, 10);
-  }
-
-  function exitTyping(restoreFocus) {
-    typingMode = false;
-    pill.classList.remove("typing");
-    cmdInput.blur();
-    if (restoreFocus) post({ cmd: "dismiss_focus" });
-  }
-
-  window.__ehFocusInput = function() { enterTyping(); };
-
-  dragZone.addEventListener("mousedown", (e) => {
-    if (e.button === 0) post({ cmd: "drag_pill" });
-  });
-  centerZone.addEventListener("click", () => {
-    if (!typingMode) enterTyping();
-  });
-
-  cmdInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      const text = cmdInput.value.trim();
-      cmdInput.value = "";
-      exitTyping(false);
-      if (text.length > 0) post({ cmd: "submit", text });
-      else post({ cmd: "dismiss_focus" });
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      cmdInput.value = "";
-      exitTyping(true);
-    }
-  });
-
-  cmdInput.addEventListener("blur", () => {
-    if (typingMode && !cmdInput.value.trim()) exitTyping(false);
-  });
-
-  micBtn.addEventListener("click", (e) => { e.stopPropagation(); post({ cmd: "toggle_mic" }); });
-  stopBtn.addEventListener("click", (e) => { e.stopPropagation(); post({ cmd: "abort" }); });
-  hubBtn.addEventListener("click", (e) => { e.stopPropagation(); post({ cmd: "open_hub", tab: "setup" }); });
-  hideBtn.addEventListener("click", (e) => { e.stopPropagation(); exitTyping(false); post({ cmd: "hide_pill" }); });
-
-  window.__ehUpdate = function(next) {
-    state = Object.assign(state, next || {});
-    renderState();
-  };
-
-  function renderState() {
-    if (!state.daemonOnline) {
-      pill.dataset.mood = "idle";
-      statusChip.className = "chip warn";
-      statusChip.textContent = "STARTING";
-      transcriptView.innerHTML = `<span class="tx-placeholder">Igniting Event Horizon…</span>`;
-      metaDetail.textContent = "Warming local voice & desktop control";
-      micBtn.classList.remove("mic-on");
-      stopBtn.classList.remove("visible");
-      return;
+  function render() {
+    const s = state, online = !!s.daemonOnline, mic = online && s.listening;
+    const mood = !online ? "offline" : notice ? "error" : s.uiMood || "idle";
+    const review = s.phase === "awaiting_confirm";
+    const running = s.sessionActive || review || ["thinking","acting","paused"].includes(s.uiMood);
+    const live = mic && (s.speaking || mood === "speaking");
+    const hasDraft = editing && !!input.value.trim();
+    const preview = s.dryRun ? "Preview" : "";
+    $("pill").dataset.mood = mood;
+    $("line").hidden = editing;
+    input.hidden = !editing;
+    $("sendBtn").hidden = !hasDraft;
+    $("sendBtn").disabled = !online;
+    $("micBtn").hidden = hasDraft && !mic;
+    $("micBtn").disabled = !online;
+    $("micBtn").setAttribute("aria-pressed", String(!!mic));
+    $("micBtn").title = (mic ? "Mute microphone" : s.whistleLoaded === false ? "Set up voice control" : "Turn on microphone") + " (Alt+Shift+Space)";
+    $("stopBtn").hidden = !running;
+    $("wave").hidden = !mic || editing;
+    if (!$("wave").hidden) {
+      const level = Math.min(1, (s.audioLevel || 0) * 1.6);
+      bars.forEach((b,i) => b.style.transform = "scaleY(" + (.14 + (.14 + level*.72)*weights[i]) + ")");
     }
 
-    const mood = state.uiMood || (state.listening ? "listening" : "idle");
-    pill.dataset.mood = mood;
-    micBtn.classList.toggle("mic-on", !!state.listening);
-
-    const running = !!state.sessionActive || mood === "thinking" || mood === "acting";
-    stopBtn.classList.toggle("visible", running);
-
-    const liveConf = (state.liveTranscript || "").trim();
-    const livePend = (state.livePending || "").trim();
-
-    if (state.speaking) {
-      if (liveConf || livePend) {
-        transcriptView.innerHTML =
-          `<span class="tx-confirmed">${escapeHtml(liveConf)}</span>` +
-          (liveConf && livePend ? " " : "") +
-          `<span class="tx-pending">${escapeHtml(livePend)}</span>`;
-      } else {
-        transcriptView.innerHTML = `<span class="tx-pending">Listening…</span>`;
+    let title = "What should I do?", label = "", detail = "", pending = "";
+    const goal = s.sessionGoal || s.lastTranscript || "";
+    if (!online) {
+      title = "Connecting to Event Horizon…";
+    } else if (notice) {
+      title = notice;
+      label = "Couldn’t complete request";
+    } else if (review) {
+      title = s.lastActionSummary || goal || "Waiting for confirmation";
+      label = "Review needed";
+    } else if (mood === "aborted") {
+      title = s.lastActionSummary || "Task stopped";
+      label = s.lastActionSummary ? "Stopped" : mic ? "Listening" : "Type another command";
+    } else if (live) {
+      title = s.liveTranscript || "";
+      pending = (title && s.livePending ? " " : "") + (s.livePending || "");
+      if (!title && !pending) title = "Listening…";
+      else label = "Listening";
+    } else if (running) {
+      title = goal || s.lastActionSummary || "Working…";
+      label = ({thinking:"Thinking", paused:"Paused", acting:"Working"})[mood] || "In progress";
+      detail = s.sessionActive ? "Step " + s.sessionStep + " of " + s.sessionMaxSteps : s.lastActionSummary || "";
+    } else if (s.lastActionSummary && performance.now() < resultUntil) {
+      title = s.lastActionSummary;
+      label = mood === "done" ? "Done" : mic ? "Listening" : "Last action";
+    } else if (mic) {
+      title = "Listening…";
+    }
+    if (editing) {
+      input.placeholder = running ? "Steer the current task…" : "Type a command…";
+      label = !online ? "Connecting…" : review ? "Review needed" : running ? "Steering" : "Command";
+      detail = "Enter to send · Esc to cancel";
+    }
+    if (preview) label = label ? preview + " · " + label : preview;
+    $("shortcut").hidden = editing || !!label || !online || !!mic;
+    $("line").classList.toggle("idle", !label && !mic);
+    $("line").classList.toggle("live", !!live && !review && !notice);
+    $("line").title = title + pending;
+    // Keep the latest words visible without cutting through the first word.
+    if (live && !editing && !review && !notice) {
+      const width = $("line").clientWidth;
+      const words = title.split(/\s+/);
+      let start = 0;
+      while (start + 1 < words.length && measure.measureText(title + pending).width > width - 3) {
+        title = "… " + words.slice(++start).join(" ");
       }
-    } else if (state.sessionActive) {
-      const goal = state.sessionGoal || liveConf || "Running task…";
-      transcriptView.innerHTML = `<span class="tx-confirmed">${escapeHtml(goal)}</span>`;
-    } else if (liveConf) {
-      transcriptView.innerHTML = `<span class="tx-confirmed">“${escapeHtml(liveConf)}”</span>`;
-    } else if (state.listening) {
-      transcriptView.innerHTML = `<span class="tx-placeholder">Listening… speak a command or click to type</span>`;
-    } else if (!state.whistleLoaded) {
-      transcriptView.innerHTML = `<span class="tx-placeholder">Click ⚙ to install Voice Pack or type a command</span>`;
-    } else {
-      transcriptView.innerHTML = `<span class="tx-placeholder">Alt+Shift+Space mic • Ctrl+Shift+Space type</span>`;
     }
-
-    let chipClass = "chip";
-    let chipText = "READY";
-    if (mood === "speaking") { chipClass = "chip speak"; chipText = "SPEAKING"; }
-    else if (mood === "thinking") { chipClass = "chip think"; chipText = "THINKING"; }
-    else if (mood === "acting") { chipClass = "chip act"; chipText = "ACTING"; }
-    else if (mood === "paused") { chipClass = "chip warn"; chipText = "PAUSED"; }
-    else if (mood === "aborted") { chipClass = "chip err"; chipText = "STOPPED"; }
-    else if (state.listening) { chipClass = "chip live"; chipText = "LISTENING"; }
-    else if (state.dryRun) { chipClass = "chip warn"; chipText = "PREVIEW"; }
-
-    statusChip.className = chipClass;
-    statusChip.textContent = chipText;
-
-    const parts = [];
-    if (state.dryRun) parts.push("Preview");
-    if (state.sessionActive) {
-      parts.push(`Step ${state.sessionStep}/${state.sessionMaxSteps}`);
-    } else if (state.lastTier !== null && state.lastTier !== undefined && state.lastRouteMs !== null && state.lastRouteMs !== undefined) {
-      parts.push(`T${state.lastTier} ${Math.round(state.lastRouteMs)}ms`);
-    }
-    if (state.lastActionSummary) {
-      parts.push(state.lastActionSummary);
-    } else if (state.acpEnabled && state.primaryBrain === "acp") {
-      parts.push(state.acpModel || "gemini-helium");
-    } else if (state.activeApp) {
-      parts.push(state.activeApp);
-    } else {
-      parts.push("Ctrl+Shift+Space type • Esc×2 stop");
-    }
-    metaDetail.textContent = parts.join(" • ");
+    text("confirmed", title);
+    text("pending", pending);
+    $("detail").hidden = !label;
+    text("status", label);
+    text("summary", detail);
+    $("detail").title = detail;
   }
 
-  const weights = [0.42, 0.72, 0.94, 1.0, 0.92, 0.68, 0.45];
-  function tickWave() {
-    animPhase += 0.14;
-    const target = state.listening ? Math.max(0.06, state.audioLevel || 0) : 0.0;
-    smoothAudio += (target - smoothAudio) * (target > smoothAudio ? 0.35 : 0.15);
-
-    const mood = state.uiMood || "idle";
-    for (let i = 0; i < bars.length; i++) {
-      let h = 4;
-      if (mood === "speaking" || (state.listening && smoothAudio > 0.08)) {
-        const wave = 0.65 + 0.35 * Math.sin(animPhase * 1.45 + i * 0.85);
-        h = 4 + Math.min(18, smoothAudio * 22 * weights[i] * wave);
-      } else if (state.listening) {
-        const breath = 0.5 + 0.5 * Math.sin(animPhase * 0.45 + i * 0.55);
-        h = 4 + breath * 5.2 * weights[i];
-      } else if (mood === "thinking" || mood === "acting") {
-        const shimmer = 0.5 + 0.5 * Math.sin(animPhase * 1.15 - i * 0.65);
-        h = 4 + shimmer * 11 * weights[i];
-      } else {
-        h = 3.5 + weights[i] * 2.4;
-      }
-      bars[i].style.height = h.toFixed(1) + "px";
-    }
-    requestAnimationFrame(tickWave);
+  function edit() {
+    editing = true;
+    notice = "";
+    render();
+    input.focus();
   }
-  requestAnimationFrame(tickWave);
+  function closeEditor() {
+    editing = false;
+    input.blur();
+    render();
+  }
+  function submit() {
+    const value = input.value.trim();
+    if (!state.daemonOnline) return;
+    input.value = "";
+    closeEditor();
+    if (value) post("submit", {text:value});
+    else post("dismiss_focus");
+  }
+  window.__ehUpdate = next => {
+    if (state.daemonOnline && next.lastActionSummary && state.lastActionSummary !== next.lastActionSummary) {
+      resultUntil = performance.now() + 6500;
+    }
+    state = next;
+    render();
+  };
+  window.__ehToast = msg => {
+    notice = msg;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => { notice = ""; render(); }, 6000);
+    render();
+  };
+  window.__ehFocusInput = edit;
+  $("dragZone").onmousedown = e => { if (e.button === 0) post("drag_pill"); };
+  $("center").onclick = () => { if (!editing) edit(); };
+  input.oninput = render;
+  input.onkeydown = e => {
+    if (e.isComposing) return;
+    if (e.key === "Enter") { e.preventDefault(); submit(); }
+    if (e.key === "Escape") { e.preventDefault(); input.value = ""; closeEditor(); post("dismiss_focus"); }
+  };
+  input.onblur = () => { if (editing && !input.value.trim()) closeEditor(); };
+  $("sendBtn").onclick = submit;
+  $("micBtn").onclick = () => {
+    if (!state.listening && state.whistleLoaded === false) post("open_hub",{tab:"overview"});
+    else post("toggle_mic");
+  };
+  $("stopBtn").onclick = () => post("abort");
+  $("hubBtn").onclick = () => post("open_hub", {tab:"overview"});
+  $("hideBtn").onclick = () => { closeEditor(); post("hide_pill"); };
+  render();
 })();
 </script>
 </body>

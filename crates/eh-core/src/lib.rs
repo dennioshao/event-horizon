@@ -591,6 +591,40 @@ impl Default for FeelConfig {
     }
 }
 
+/// Visual timing only. Desktop input and safety checks run at their normal speed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CursorSpeed {
+    Deliberate,
+    #[default]
+    Balanced,
+    Swift,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CursorSettings {
+    pub speed: CursorSpeed,
+    pub size_percent: u16,
+    pub show_idle: bool,
+    pub trail: bool,
+    pub ripples: bool,
+    pub reduced_motion: bool,
+}
+
+impl Default for CursorSettings {
+    fn default() -> Self {
+        Self {
+            speed: CursorSpeed::Balanced,
+            size_percent: 100,
+            show_idle: true,
+            trail: true,
+            ripples: true,
+            reduced_motion: false,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct OverlayConfig {
@@ -606,6 +640,7 @@ pub struct OverlayConfig {
     pub max_badges: usize,
     /// Pixel font scale multiplier (1 or 2; default 2 for crisp HiDPI legibility).
     pub badge_scale: u8,
+    pub cursor: CursorSettings,
 }
 
 impl Default for OverlayConfig {
@@ -617,6 +652,7 @@ impl Default for OverlayConfig {
             highlight_ttl_ms: 450,
             max_badges: 80,
             badge_scale: 2,
+            cursor: CursorSettings::default(),
         }
     }
 }

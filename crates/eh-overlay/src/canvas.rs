@@ -65,18 +65,12 @@ const TEXT_WHITE: Rgba = Rgba::new(248, 250, 252, 255);
 const TEXT_MUTED: Rgba = Rgba::new(148, 163, 184, 245);
 
 fn mood_palette(mood: AgentCursorMood) -> (Rgba, Rgba) {
-    // Event Horizon / Black Hole accretion-disk palette: returns (accretion_deep, photon_ring_accent)
     match mood {
-        // Relativistic Doppler blue-shifted indigo/violet while thinking
-        AgentCursorMood::Thinking => (Rgba::new(99, 102, 241, 250), Rgba::new(167, 139, 250, 255)),
-        // Incandescent solar-gold / amber Event Horizon accretion flare while acting
-        AgentCursorMood::Acting => (Rgba::new(234, 88, 12, 252), Rgba::new(251, 191, 36, 255)),
-        // Calm warm golden photon ring while listening / ambient hovering
-        AgentCursorMood::Listening => (Rgba::new(217, 119, 6, 248), Rgba::new(252, 211, 77, 255)),
-        // Luminous stellar gold-emerald flash on completion
-        AgentCursorMood::Done => (Rgba::new(16, 185, 129, 248), Rgba::new(110, 231, 183, 255)),
-        // Red-shifted singularity crimson on abort
-        AgentCursorMood::Abort => (Rgba::new(185, 28, 28, 252), Rgba::new(248, 113, 113, 255)),
+        AgentCursorMood::Thinking => (Rgba::new(112, 88, 232, 255), Rgba::new(210, 195, 255, 255)),
+        AgentCursorMood::Acting => (Rgba::new(248, 102, 49, 255), Rgba::new(255, 206, 133, 255)),
+        AgentCursorMood::Listening => (Rgba::new(234, 116, 55, 255), Rgba::new(255, 221, 162, 255)),
+        AgentCursorMood::Done => (Rgba::new(19, 155, 113, 255), Rgba::new(146, 254, 213, 255)),
+        AgentCursorMood::Abort => (Rgba::new(211, 44, 66, 255), Rgba::new(255, 154, 145, 255)),
         AgentCursorMood::Hidden => (Rgba::new(0, 0, 0, 0), Rgba::new(0, 0, 0, 0)),
     }
 }
@@ -414,7 +408,7 @@ impl HudCanvas {
         let (core_fill, accent) = mood_palette(frame.mood);
         let cx = frame.x - self.origin_x as f32;
         let cy = frame.y - self.origin_y as f32;
-        let scale = frame.scale.clamp(0.75, 1.25);
+        let scale = frame.scale.clamp(0.60, 1.60);
         let lift = frame.lift.clamp(0.0, 1.0);
 
         // 1. Seam-free single-pass tapered glowing ribbon trail behind the rounded arrowhead
@@ -429,18 +423,18 @@ impl HudCanvas {
             let (_, r_accent) = mood_palette(rip.mood);
             let rx = rip.x - self.origin_x as f32;
             let ry = rip.y - self.origin_y as f32;
-            let outer_r = 6.0 + ease * 34.0;
+            let outer_r = (5.0 + ease * 24.0) * scale;
             let fade = (1.0 - p).powf(1.5) * op;
-            self.draw_ring_local(rx, ry, outer_r, 1.7, r_accent.with_alpha(fade * 0.88));
+            self.draw_ring_local(rx, ry, outer_r, 1.15, r_accent.with_alpha(fade * 0.88));
             if p > 0.12 {
                 let p2 = ((p - 0.12) / 0.88).clamp(0.0, 1.0);
-                let inner_r = 4.0 + (1.0 - (1.0 - p2).powi(2)) * 22.0;
+                let inner_r = (4.0 + (1.0 - (1.0 - p2).powi(2)) * 13.0) * scale;
                 let fade2 = (1.0 - p2).powf(1.6) * op;
                 self.draw_ring_local(
                     rx,
                     ry,
                     inner_r,
-                    1.2,
+                    0.85,
                     Rgba::new(255, 255, 255, 240).with_alpha(fade2 * 0.58),
                 );
             }
@@ -460,28 +454,36 @@ impl HudCanvas {
         let ca = frame.angle_rad.cos();
         let sa = frame.angle_rad.sin();
         let breathe = 0.5 + 0.5 * frame.pulse_phase.sin();
-        let aura_r = (20.0 + breathe * 5.0 + lift * 4.5) * scale;
+        let thinking = frame.mood == AgentCursorMood::Thinking;
+        let aura_r = (17.0 + breathe * 3.0 + lift * 4.5) * scale;
+        if thinking {
+            // A soft lavender pulse marks planning without suggesting a click.
+            self.draw_soft_disc_local(
+                cx - ca * 12.0 * scale, cy - sa * 12.0 * scale, 26.0 * scale,
+                core_fill.with_alpha((0.15 + 0.24 * breathe) * op), 25.0 * scale,
+            );
+        }
         self.draw_soft_disc_local(
             cx - ca * 13.5 * scale,
             cy - sa * 13.5 * scale,
             aura_r,
-            accent.with_alpha((0.22 + 0.10 * breathe + lift * 0.08) * op),
+            accent.with_alpha((0.09 + 0.04 * breathe + lift * 0.15) * op),
             aura_r,
         );
 
         // 4. Smooth rounded-arrowhead cursor (Skydive / Claude Computer Use style)
         //    Exact rounded nose edge sits at (cx, cy) so clicks align pixel-accurately!
-        let pad = (42.0 * scale).ceil() as i32;
+        let pad = (31.0 * scale + 16.0).ceil() as i32;
         let x0 = ((cx.floor() as i32) - pad).max(0);
         let y0 = ((cy.floor() as i32) - pad).max(0);
         let x1 = ((cx.ceil() as i32) + pad).min(self.width);
         let y1 = ((cy.ceil() as i32) + pad).min(self.height);
 
         let inv_scale = 1.0 / scale;
-        let shadow_off_y = 2.8 + lift * 4.2;
+        let shadow_off_y = 2.0 + lift * 3.5;
         let shadow_off_x = lift * 1.4;
         let shadow_blur = 6.2 + lift * 3.8;
-        let shadow_alpha = (0.44 - lift * 0.12) * op;
+        let shadow_alpha = (0.78 - lift * 0.18) * op;
 
         for py in y0..y1 {
             let dy = (py as f32 + 0.5) - cy;
@@ -506,51 +508,27 @@ impl HudCanvas {
                 let rx = ldx * ca + ldy * sa;
                 let ry = -ldx * sa + ldy * ca;
                 let sdf = rounded_arrowhead_sdf(rx, ry) * scale;
-                if sdf > 6.5 {
+                if sdf > 1.5 {
                     continue;
                 }
-                if sdf > 0.65 {
-                    // Warm incandescent photon-ring corona hugging the rounded silhouette
-                    let t = (1.0 - (sdf - 0.65) / 5.85).clamp(0.0, 1.0);
-                    let glow = accent.with_alpha(t * t * (0.44 + lift * 0.14) * op);
-                    self.blend_pixel_local(px, py, glow.premultiply());
-                } else {
-                    // Anti-aliased coverage across the outer edge
-                    let cov = ((0.65 - sdf) / 1.25).clamp(0.0, 1.0) * op;
-                    // Event Horizon singularity shader:
-                    // - Outer razor-bright incandescent white-gold photon rim (`sdf` near 0)
-                    // - Luminous accretion-disk band just inside the edge (`sdf` -1.6..-4.4)
-                    // - Deep cosmic obsidian singularity void in the interior (`sdf < -4.4`)
-                    // Gives jewel-like contrast on BOTH pure white AND pure black apps!
-                    let hot_rim_t = ((sdf + 1.55) / 0.85).clamp(0.0, 1.0);
-                    let ring_band_t = ((sdf + 4.4) / 2.85).clamp(0.0, 1.0);
-                    let nose_glow = (1.0 - ((-rx) / 15.0).clamp(0.0, 1.0)).powi(2) * 0.45;
-                    let energy = (ring_band_t * 0.85 + nose_glow).clamp(0.0, 1.0);
-
-                    // Void obsidian center (#05060b) -> deep accretion -> bright photon ring
-                    let void_r = 6.0f32;
-                    let void_g = 7.0f32;
-                    let void_b = 13.0f32;
-
-                    let acc_r = core_fill.r as f32 * (1.0 - ring_band_t) + accent.r as f32 * ring_band_t;
-                    let acc_g = core_fill.g as f32 * (1.0 - ring_band_t) + accent.g as f32 * ring_band_t;
-                    let acc_b = core_fill.b as f32 * (1.0 - ring_band_t) + accent.b as f32 * ring_band_t;
-
-                    let body_r = void_r * (1.0 - energy) + acc_r * energy;
-                    let body_g = void_g * (1.0 - energy) + acc_g * energy;
-                    let body_b = void_b * (1.0 - energy) + acc_b * energy;
-
-                    // Incandescent warm white-tinted outer photon rim
-                    let rim_r = (255.0 * 0.88 + accent.r as f32 * 0.12).min(255.0);
-                    let rim_g = (255.0 * 0.86 + accent.g as f32 * 0.14).min(255.0);
-                    let rim_b = (255.0 * 0.80 + accent.b as f32 * 0.20).min(255.0);
-
-                    let r = (body_r * (1.0 - hot_rim_t) + rim_r * hot_rim_t).clamp(0.0, 255.0) as u8;
-                    let g = (body_g * (1.0 - hot_rim_t) + rim_g * hot_rim_t).clamp(0.0, 255.0) as u8;
-                    let b = (body_b * (1.0 - hot_rim_t) + rim_b * hot_rim_t).clamp(0.0, 255.0) as u8;
-                    let col = Rgba::new(r, g, b, 254).with_alpha(cov);
-                    self.blend_pixel_local(px, py, col.premultiply());
-                }
+                // A dark hairline and a pearl rim separate the tip from both light
+                // and dark desktops. The warm gradient runs from wing to nose.
+                let outline = (1.45 - sdf).clamp(0.0, 1.0);
+                let rim = (0.5 - sdf).clamp(0.0, 1.0);
+                let body = (-sdf - 1.15 * scale + 0.5).clamp(0.0, 1.0);
+                let light = (1.0 + rx / 29.0 - ry / 35.0).clamp(0.0, 1.0);
+                let channel = |dark: u8, bright: u8| {
+                    let fill = dark as f32 + (bright as f32 - dark as f32) * light;
+                    let color = 255.0 + (fill - 255.0) * body;
+                    (26.0 + (color - 26.0) * rim).round() as u8
+                };
+                let col = Rgba::new(
+                    channel(core_fill.r, accent.r),
+                    channel(core_fill.g, accent.g),
+                    channel(core_fill.b, accent.b),
+                    255,
+                );
+                self.blend_pixel_local(px, py, col.with_alpha(outline * (0.48 + rim * 0.52) * op).premultiply());
             }
         }
 
@@ -699,11 +677,11 @@ impl HudCanvas {
                         continue;
                     }
                     let speed_boost = 0.78 + sp * 0.36;
-                    let glow_r = 0.8 + life.powf(1.0) * (10.5 + sp * 4.0);
+                    let glow_r = 0.8 + life * (7.5 + sp * 3.0);
                     if dist >= glow_r + 1.0 {
                         continue;
                     }
-                    let core_r = 0.35 + life.powf(1.15) * (4.4 + sp * 1.4);
+                    let core_r = 0.25 + life.powf(1.15) * (1.4 + sp * 1.6);
 
                     let glow_v = ((1.0 - dist / glow_r).clamp(0.0, 1.0)).powi(2)
                         * life.powf(1.35)
@@ -711,7 +689,7 @@ impl HudCanvas {
                         * speed_boost;
                     let core_v = ((core_r + 0.85 - dist) / 1.7).clamp(0.0, 1.0)
                         * life.powf(1.15)
-                        * 0.76
+                        * 0.66
                         * speed_boost;
 
                     let slot = &mut acc[row_off + (px - bx0) as usize];
@@ -969,17 +947,17 @@ fn triangle_sdf(px: f32, py: f32, v: &[(f32, f32); 3]) -> f32 {
 /// Every corner — nose tip, both swept wings, and the gentle concave tail arch — is smoothly filleted.
 #[inline]
 fn rounded_arrowhead_sdf(rx: f32, ry: f32) -> f32 {
-    const R_OUTER: f32 = 4.2;
+    const R_OUTER: f32 = 2.9;
     const CORE_TRI: [(f32, f32); 3] = [
         (-R_OUTER, 0.0),  // Inset nose core -> smooth rounded nose touches exact (0, 0)
-        (-23.2, -9.8),    // Rounded left wing lobe
-        (-23.2, 9.8),     // Rounded right wing lobe
+        (-23.0, -8.9),    // Rounded left wing lobe
+        (-23.0, 8.9),     // Rounded right wing lobe
     ];
     let d_outer = triangle_sdf(rx, ry, &CORE_TRI) - R_OUTER;
 
     // Soft shallow crescent arch between the two plump rounded wing lobes
     const NOTCH_CX: f32 = -36.0;
-    const NOTCH_R: f32 = 16.2;
+    const NOTCH_R: f32 = 17.5;
     let ndx = rx - NOTCH_CX;
     let d_notch = (ndx * ndx + ry * ry).sqrt() - NOTCH_R;
 

@@ -54,13 +54,19 @@ Run `.\setup.ps1` once (or launch `event-horizon.exe` directly after building) t
 .\setup.ps1
 ```
 
-Click **`⚙`** on the pill (or right-click the **System Tray** icon) to install Voice / SIAN / Ternary Bonsai 2.5 27B models in 1 click, test your microphone, adjust the **End-of-Speech Pause** (`200–2000 ms`, default `750 ms`), or switch AI brains.
+Open the gear on the command bar or **Control Center** in the tray. **Overview** manages installed models, **Voice & safety** controls the microphone and preview mode, and **Models** selects your provider.
+
+### Agent cursor
+
+In **Agent cursor**, click the preview or select **Replay** to try the pointer without sending input to your desktop. Adjust its size, glide speed, trail, click ripples and visibility between tasks. **Reduce motion** places the pointer directly on targets. **Apply changes** saves these preferences under `[overlay.cursor]` and updates the running overlay. Glide speed changes only the animation.
+
+Use **Ctrl+Shift+Space** to type, **Alt+Shift+Space** to toggle the microphone, or press **Esc** twice to stop a task.
 
 ---
 
 ## Multi-Model Local Tier 2 (GGUF, SGLang / Nanbeige, vLLM, Ollama)
 
-Copy [event-horizon.example.toml](event-horizon.example.toml) to `event-horizon.toml` (or pick a 1-click preset in the Hub UI under **Voice & Settings**).
+Copy [event-horizon.example.toml](event-horizon.example.toml) to `event-horizon.toml` or pick a preset in **Models → Local model**.
 
 Event Horizon is **not** locked to a single local model—`[tier2]` supports:
 - **`engine = "llama_server"`** — Managed `llama-server` for **Ternary Bonsai 2.5 27B** or any GGUF model (+ optional `mmproj*.gguf` vision).

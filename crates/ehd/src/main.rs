@@ -1555,9 +1555,14 @@ fn dispatch_rpc(
                     }
                 }
             }
-            let was_listening = voice_session.is_some();
+            // Applying cursor preferences should never cut off a live utterance.
+            let old = ctrl.config();
+            let restart_mic = voice_session.is_some()
+                && (old.voice.input_device != params.config.voice.input_device
+                    || old.feel.vad_endpoint_ms != params.config.feel.vad_endpoint_ms
+                    || old.voice.vad_min_rms != params.config.voice.vad_min_rms);
             ctrl.apply_user_config(params.config);
-            if was_listening {
+            if restart_mic {
                 if let Some(mut old) = voice_session.take() {
                     old.stop_now();
                 }
